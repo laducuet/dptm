@@ -40,7 +40,8 @@
     mockRevealed: {},
     cheerPhotoIdx: 0,
     cheerQuoteIdx: 0,
-    heartsCount: 0
+    heartsCount: 0,
+    dossierOpen: false
   };
 
   let state = loadState();
@@ -195,6 +196,7 @@
     state.mode = mode;
     if (topicId) state.activeTopicId = topicId;
     saveState();
+    toggleDrawer(false);
     renderAll();
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -249,7 +251,38 @@
       )
       .join("");
 
+    const dossier = window.TOM_VANG_DOSSIER;
+    const dossierHtml = dossier
+      ? `
+        <details class="dossier-card" id="tomVangDossier" ${state.dossierOpen ? "open" : ""}>
+          <summary class="dossier-summary">
+            <span>🦐 <strong>Doanh nghiệp xuyên suốt:</strong> ${escapeHtml(dossier.summary)}</span>
+            <span class="badge badge-part">${state.dossierOpen ? "▲ Thu gọn" : "▼ Xem hồ sơ & 3 đối tác"}</span>
+          </summary>
+          <div class="dossier-body">
+            <ul style="margin:0;padding-left:18px;">
+              ${dossier.profile.map((r) => `<li><strong>${escapeHtml(r.k)}:</strong> ${escapeHtml(r.v)}</li>`).join("")}
+            </ul>
+            <div class="dossier-partners">
+              ${dossier.partners
+                .map(
+                  (pt) => `
+                  <div class="dossier-partner-box">
+                    <div style="font-weight:800;color:var(--primary);margin-bottom:3px;">${escapeHtml(pt.name)}</div>
+                    <div style="color:var(--text-secondary);margin-bottom:3px;">${escapeHtml(pt.style)}</div>
+                    <div style="color:var(--text-muted);">${escapeHtml(pt.deal)}</div>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+        </details>
+      `
+      : "";
+
     container.innerHTML = `
+      ${dossierHtml}
       <div class="topic-hero">
         <div class="topic-badges">
           <span class="badge badge-part">${escapeHtml(topic.part)} • ${escapeHtml(topic.number)}</span>
@@ -288,6 +321,16 @@
         ${nextTopic ? `<button class="btn btn-primary" id="nextTopicBtn">${escapeHtml(nextTopic.shortTitle)} &rarr;</button>` : "<span></span>"}
       </div>
     `;
+
+    const dossierEl = document.getElementById("tomVangDossier");
+    if (dossierEl) {
+      dossierEl.addEventListener("toggle", () => {
+        state.dossierOpen = dossierEl.open;
+        saveState();
+        const badge = dossierEl.querySelector(".dossier-summary .badge");
+        if (badge) badge.textContent = dossierEl.open ? "▲ Thu gọn" : "▼ Xem hồ sơ & 3 đối tác";
+      });
+    }
 
     document.getElementById("toggleDoneBtn").addEventListener("click", () => {
       const wasDone = state.doneTopics.includes(topic.id);
@@ -468,7 +511,8 @@
       { key: "attireAndCard", label: "👔 Trang phục & Danh thiếp" },
       { key: "giftsAndTaboos", label: "🎁 Tặng quà & Điều kiêng kỵ" },
       { key: "tacticsAndTips", label: "♟️ Chiến thuật & Lưu ý cho DN VN" },
-      { key: "exportStrategy", label: "🚢 Gợi ý chiến lược khi Xuất khẩu" }
+      { key: "exportStrategy", label: "🚢 Gợi ý chiến lược khi Xuất khẩu" },
+      { key: "tomVangCase", label: "🦐 Ví dụ Tôm Vàng gặp đối tác này" }
     ];
 
     let bodyHtml = "";

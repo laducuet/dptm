@@ -415,16 +415,31 @@ window.ORDERING_PUZZLES = [
   }
 ];
 
+window.TOM_VANG_DOSSIER = {
+  summary: "Công ty CP Thủy sản Tôm Vàng (Cà Mau) • Chào 10,2 – Kỳ vọng 9,5 – Giới hạn 9,0 USD/kg | ZOPA 9,0–9,6 | BATNA: Khách Hàn 9,2",
+  profile: [
+    { k: "Bên ta (giả định)", v: "Công ty CP Thủy sản Tôm Vàng – Cà Mau (15 năm XK, vùng nuôi riêng truy xuất từng lô; chứng nhận HACCP, BAP, ASC)" },
+    { k: "Mặt hàng chủ lực", v: "Tôm thẻ hấp đông lạnh cỡ 31/40 (200 tấn/năm = 10 container 40'), tôm sú đông lạnh, tôm tẩm bột" },
+    { k: "BATNA (Át chủ bài)", v: "Khách Hàn Quốc luôn sẵn sàng mua ~9,2 USD/kg (+ khách EU, Úc)" },
+    { k: "Bộ số thương vụ Sakura", v: "Tôm Vàng chào 10,2 -> kỳ vọng 9,5 -> giới hạn 9,0 USD/kg | Sakura trả tối đa 9,6 -> ZOPA = 9,0–9,6 | Đường nhượng bộ: 10,2 -> 9,8 -> 9,6 -> chốt 9,5 + HĐ 1 năm" }
+  ],
+  partners: [
+    { name: "🌸 Sakura Foods (Tokyo, Nhật)", style: "Lễ nghi, chậm, quyết định tập thể, cực kỳ khắt khe chất lượng", deal: "Thương vụ chính: Tôm thẻ hấp 31/40, 200 tấn/năm, CFR Tokyo, L/C trả ngay" },
+    { name: "🦅 Eagle Seafood (Boston, Mỹ)", style: "Nhanh, thẳng, hay đưa hợp đồng soạn sẵn, trọng số liệu & chứng nhận", deal: "Tôm sú đông lạnh cỡ lớn; gặp tại Seafood Expo North America (Boston, tháng 3)" },
+    { name: "🐉 Kim Long Trading (Quảng Châu, TQ)", style: "Trọng quan hệ, thể diện, mặc cả mạnh, hay kéo dài & dùng chiêu 'thẩm quyền'", deal: "Tôm thẻ nguyên con đông lạnh, 20 container/năm, CIF Quảng Châu, đặt cọc 30% + L/C" }
+  ]
+};
+
 window.CASE_BUILDER_DATA = {
   products: [
     {
       id: "seafood",
-      name: "Thủy sản (Tôm / Cá tra XK)",
-      unit: "200 tấn",
-      quality: "Chuẩn kiểm dịch VSATTP, dư lượng kháng sinh = 0, đóng gói cấp đông IQF, chứng nhận HACCP / BAP / FDA",
-      logistics: "CIF hoặc FOB cảng đích bằng container lạnh (-18°C), bảo hiểm điều kiện A",
-      payment: "Ưu tiên 1: L/C không hủy ngang trả ngay; Ưu tiên 2: T/T đặt cọc 30% + 70% khi nhận vận đơn",
-      marketContext: "Nhu cầu tiêu thụ thủy sản ổn định nhưng rào cản kỹ thuật, kiểm dịch và thuế chống bán phá giá rất khắt khe."
+      name: "Tôm thẻ hấp 31/40 — Công ty Tôm Vàng (Xuyên suốt)",
+      unit: "200 tấn/năm (10 container 40'), giá chào 10,2 – kỳ vọng 9,5 – giới hạn 9,0 USD/kg",
+      quality: "Chuẩn kiểm dịch VSATTP, dư lượng kháng sinh = 0, đóng gói cấp đông IQF, chứng nhận HACCP / BAP / ASC",
+      logistics: "CFR hoặc CIF cảng đích bằng container lạnh (-18°C), bảo hiểm điều kiện A",
+      payment: "Ưu tiên 1: L/C không hủy ngang trả ngay; Ưu tiên 2: Đặt cọc 30% + L/C (hoặc D/P với khách rất uy tín); BATNA: Khách Hàn 9,2 USD/kg",
+      marketContext: "Nhu cầu thủy sản chế biến sẵn ổn định nhưng rào cản kiểm dịch (Positive List Nhật, FDA/SIMP Mỹ, GACC Lệnh 248/249 TQ) và cạnh tranh từ Ấn Độ, Ecuador rất cao."
     },
     {
       id: "rice",
