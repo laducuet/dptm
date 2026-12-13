@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ôn Tập Đàm Phán Thương Mại Quốc Tế — TMU 🌸</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="heartsLayer" class="hearts-layer" aria-hidden="true"></div>
+  <div id="cheerToast" class="cheer-toast" hidden aria-live="polite"></div>
+
+  <div class="app-shell">
+    <!-- Mobile Top Bar -->
+    <header class="mobile-header">
+      <button id="menuToggleBtn" class="icon-btn" aria-label="Mở mục lục" title="Mục lục">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+      <div class="mobile-brand">
+        <span class="brand-badge">🌸 TMU</span>
+        <span class="brand-title">Ôn thi ĐPTMQT</span>
+      </div>
+      <div class="mobile-actions">
+        <button id="mobileCheerBtn" class="icon-btn" aria-label="Nhận lời cổ vũ" title="Thả tim cổ vũ">💗</button>
+        <button id="mobileSearchBtn" class="icon-btn" aria-label="Tìm kiếm" title="Tìm kiếm (Ctrl+K)">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </button>
+        <button id="mobileThemeBtn" class="icon-btn" aria-label="Đổi giao diện" title="Hồng Sáng / Hồng Đêm">
+          <span class="theme-icon">🌙</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Backdrop for Mobile Drawer -->
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- Sidebar Navigation -->
+    <aside id="sidebar" class="sidebar" aria-label="Điều hướng chính">
+      <div class="sidebar-header">
+        <div class="brand-block">
+          <div class="brand-logo">💖</div>
+          <div>
+            <h1 class="sidebar-title">Đàm phán TMQT</h1>
+            <p class="sidebar-subtitle">Đề cương TMU • 14 chuyên đề</p>
+          </div>
+        </div>
+        <button id="themeToggleBtn" class="icon-btn desktop-only" aria-label="Đổi giao diện Hồng Sáng/Đêm" title="Hồng Sáng / Hồng Đêm">
+          <span class="theme-icon">🌙</span>
+        </button>
+      </div>
+
+      <!-- Mini Sidebar Cheer Widget -->
+      <div id="sidebarCheerCard" class="sidebar-cheer-card" title="Bấm để mở Album ảnh">
+        <div class="sidebar-cheer-avatar">
+          <img id="sidebarCheerImg" src="assets/pic-8.jpg" alt="Ảnh" />
+        </div>
+        <div class="sidebar-cheer-info">
+          <div class="sidebar-cheer-tag">🌸 Album ảnh</div>
+          <div id="sidebarCheerQuote" class="sidebar-cheer-quote">Xem 8 ảnh • Thả tim 💗</div>
+        </div>
+        <button id="sidebarHeartBtn" class="mini-heart-btn" title="Thả tim">💗</button>
+      </div>
+
+      <!-- Progress Card -->
+      <div class="progress-card">
+        <div class="progress-top">
+          <span class="progress-label">Tiến độ ôn tập</span>
+          <span id="progressPercent" class="progress-value">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="progressCount">0/14 chuyên đề đã nắm</span>
+          <button id="resetProgressBtn" class="text-link" title="Đặt lại tiến độ">Đặt lại</button>
+        </div>
+      </div>
+
+      <!-- Search Trigger -->
+      <button id="openSearchBtn" class="search-trigger">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span>Tìm nhanh khái niệm...</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+
+      <!-- Mode Navigation -->
+      <nav class="mode-nav" aria-label="Chế độ học">
+        <button class="mode-btn active" data-mode="notes">
+          <span class="mode-icon">📚</span>
+          <span>Ôn tập Ý chính</span>
+        </button>
+        <button class="mode-btn" data-mode="cultures">
+          <span class="mode-icon">🌏</span>
+          <span>So sánh Văn hóa 5 QG</span>
+        </button>
+        <button class="mode-btn" data-mode="flashcards">
+          <span class="mode-icon">🃏</span>
+          <span>Flashcards Ghi nhớ</span>
+        </button>
+        <button class="mode-btn" data-mode="practice">
+          <span class="mode-icon">📝</span>
+          <span>Trắc nghiệm &amp; Bốc đề</span>
+        </button>
+        <button class="mode-btn" data-mode="cheatsheet">
+          <span class="mode-icon">⚡</span>
+          <span>Cấp tốc 15 phút</span>
+        </button>
+        <button class="mode-btn" data-mode="cheer">
+          <span class="mode-icon">🌸</span>
+          <span>Album Ảnh</span>
+        </button>
+      </nav>
+
+      <!-- Topic Filter & TOC -->
+      <div class="toc-section">
+        <div class="toc-header">
+          <span>MỤC LỤC ĐỀ CƯƠNG</span>
+          <label class="filter-toggle" title="Chỉ hiện các câu được đánh dấu vàng hoặc (Thi)">
+            <input type="checkbox" id="importantOnlyToggle" />
+            <span>Trọng tâm</span>
+          </label>
+        </div>
+
+        <div id="tocList" class="toc-list">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main id="mainContent" class="main-content">
+      <!-- Top Dynamic Cheer Ribbon -->
+      <div id="topCheerBanner" class="top-cheer-banner">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+
+      <!-- View 1: Notes -->
+      <section id="view-notes" class="view-panel active">
+        <div id="topicContainer" class="topic-container">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- View 2: Culture Comparator -->
+      <section id="view-cultures" class="view-panel">
+        <div id="culturesContainer" class="section-container">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- View 3: Flashcards -->
+      <section id="view-flashcards" class="view-panel">
+        <div id="flashcardsContainer" class="section-container">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- View 4: Practice & Mock Exam -->
+      <section id="view-practice" class="view-panel">
+        <div id="practiceContainer" class="section-container">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- View 5: Rapid Cheat Sheet -->
+      <section id="view-cheatsheet" class="view-panel">
+        <div id="cheatsheetContainer" class="section-container">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- View 6: Cheer Gallery -->
+      <section id="view-cheer" class="view-panel">
+        <div id="cheerContainer" class="section-container">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Quick Search Modal -->
+  <div id="searchModal" class="modal-overlay" hidden aria-modal="true" role="dialog" aria-labelledby="searchModalTitle">
+    <div class="modal-dialog">
+      <div class="search-modal-header">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <input id="searchInput" type="text" placeholder="Tìm khái niệm, ví dụ, từ khóa (VD: ZOPA, 97%, 16 cách từ chối, FTA, L/C)..." autocomplete="off" />
+        <button id="closeSearchBtn" class="kbd-btn" title="Đóng (Esc)">Esc</button>
+      </div>
+      <div id="searchModalTitle" class="sr-only">Tìm kiếm nội dung đề cương</div>
+      <div id="searchResults" class="search-results">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Lightbox Modal -->
+  <div id="photoModal" class="modal-overlay" hidden aria-modal="true" role="dialog" aria-label="Xem ảnh">
+    <div class="photo-modal-dialog">
+      <button id="closePhotoBtn" class="photo-close-btn" aria-label="Đóng ảnh">&times;</button>
+      <div class="photo-modal-frame">
+        <img id="photoModalImg" src="" alt="Ảnh" />
+      </div>
+      <div class="photo-modal-footer">
+        <div class="photo-modal-nav">
+          <button id="photoPrevBtn" class="btn btn-sm">&larr; Ảnh trước</button>
+          <button id="photoHeartBtn" class="btn btn-primary btn-sm">💗 Thả tim</button>
+          <button id="photoNextBtn" class="btn btn-sm">Ảnh sau &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script defer src="data-part1.js"></script>
+  <script defer src="data-part2.js"></script>
+  <script defer src="data-practice.js"></script>
+  <script defer src="app.js"></script>
+</body>
+</html>
