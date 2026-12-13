@@ -9,12 +9,18 @@
     mode: "notes",
     activeTopicId: ALL_TOPICS[0]?.id || "p1-1",
     doneTopics: [],
-    importantOnly: false,
+    tocFilter: "all",
     recallAllHidden: false,
+    mindmapTab: "tree",
+    mindmapExpandAll: false,
+    cultureMainTab: "matrix",
     cultureSubmode: "single",
     cultureSingle: "china",
     cultureCompareA: "china",
     cultureCompareB: "japan",
+    builderProduct: "seafood",
+    builderCountry: "usa",
+    builderType: "plan",
     fcCat: "all",
     fcIndex: 0,
     fcNeedReview: [],
@@ -22,6 +28,12 @@
     quizFilter: "all",
     quizIndex: 0,
     quizAnswers: {},
+    roleplayIndex: 0,
+    roleplayAnswers: {},
+    clozeIndex: 0,
+    clozeFills: {},
+    clozeChecked: {},
+    orderIndex: 0,
     mockMode: "all",
     mockPair: ["p1-1", "p2-6"],
     mockChecked: {},
@@ -35,6 +47,15 @@
   let fcFlipped = false;
   let toastTimer = null;
   let lightboxIdx = 0;
+  let clozeActiveSlot = 0;
+  let orderPools = {};
+  let orderPicked = {};
+  let orderChecked = {};
+
+  // Ephemeral Pomodoro state
+  let pomoMode = "focus"; // "focus" (25m) | "break" (5m)
+  let pomoSeconds = 25 * 60;
+  let pomoInterval = null;
 
   function loadState() {
     try {
@@ -73,7 +94,6 @@
   const sidebar = document.getElementById("sidebar");
   const sidebarBackdrop = document.getElementById("sidebarBackdrop");
   const tocList = document.getElementById("tocList");
-  const importantOnlyToggle = document.getElementById("importantOnlyToggle");
   const searchModal = document.getElementById("searchModal");
   const searchInput = document.getElementById("searchInput");
   const searchResults = document.getElementById("searchResults");
@@ -112,9 +132,18 @@
 
   // TOC Sidebar
   function renderToc() {
-    importantOnlyToggle.checked = !!state.importantOnly;
+    document.querySelectorAll("[data-toc-filter]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-toc-filter") === state.tocFilter);
+    });
+
+    const filterList = (list) => {
+      if (state.tocFilter === "important") return list.filter((t) => t.important || t.isExamHot);
+      if (state.tocFilter === "todo") return list.filter((t) => !state.doneTopics.includes(t.id));
+      return list;
+    };
+
     const renderGroup = (label, list) => {
-      const filtered = state.importantOnly ? list.filter((t) => t.important || t.isExamHot) : list;
+      const filtered = filterList(list);
       if (!filtered.length) return "";
       return (
         `<div class="toc-group-label">${label}</div>` +
@@ -135,9 +164,13 @@
       );
     };
 
-    tocList.innerHTML =
+    const html =
       renderGroup("Phần I — Cơ bản (8 câu)", window.TOPICS_PART1 || []) +
       renderGroup("Phần II — Chuyên sâu (6 câu)", window.TOPICS_PART2 || []);
+
+    tocList.innerHTML =
+      html ||
+      `<div style="padding:16px 12px;text-align:center;font-size:13px;color:var(--text-muted);">🎉 Đã hoàn thành toàn bộ 14 chuyên đề!</div>`;
 
     tocList.querySelectorAll(".toc-item").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -307,7 +340,121 @@
     if (nextBtn && nextTopic) nextBtn.addEventListener("click", () => window.appNav("notes", nextTopic.id));
   }
 
-  // Render View 2: Culture Comparator
+  // Render View 2: Mindmap & Confusable Pairs
+  function renderMindmapView() {
+    const container = document.getElementById("mindmapContainer");
+    const p1 = window.TOPICS_PART1 || [];
+    const p2 = window.TOPICS_PART2 || [];
+    const pairs = window.CONFUSABLE_PAIRS || [];
+
+    const renderBranches = (list) =>
+      list
+        .map(
+          (t) => `
+          <details class="mindmap-branch" ${state.mindmapExpandAll ? "open" : ""}>
+            <summary>
+              <span>${escapeHtml(t.shortTitle)} ${t.isExamHot ? "🔥" : t.important ? "★" : ""}</span>
+              <span style="font-size:12px;color:var(--primary);">${escapeHtml(t.pages)}</span>
+            </summary>
+            <div class="mindmap-branch-body">
+              <div style="margin-bottom:6px;">${t.tldr}</div>
+              ${t.mnemonic ? `<div style="color:var(--accent);font-weight:600;margin-bottom:6px;">💡 ${t.mnemonic}</div>` : ""}
+              <div class="mindmap-leaves">
+                ${(t.sections || []).map((s) => `<span class="mindmap-leaf">${escapeHtml(s.title)}</span>`).join("")}
+              </div>
+              <div style="margin-top:9px;">
+                <button class="btn btn-soft btn-sm" data-mm-topic="${t.id}">📖 Mở bài chi tiết &rarr;</button>
+              </div>
+            </div>
+          </details>
+        `
+        )
+        .join("");
+
+    let bodyHtml = "";
+    if (state.mindmapTab === "tree") {
+      bodyHtml = `
+        <div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+          <button class="btn btn-sm" id="mmToggleAllBtn">
+            ${state.mindmapExpandAll ? "📁 Thu gọn tất cả" : "📂 Mở rộng tất cả nhánh"}
+          </button>
+        </div>
+        <div class="mindmap-grid">
+          <div class="mindmap-root">
+            <h3 class="mindmap-root-title"><span>Phần I — Lý thuyết nền tảng</span><span class="badge badge-part">8 câu</span></h3>
+            ${renderBranches(p1)}
+          </div>
+          <div class="mindmap-root">
+            <h3 class="mindmap-root-title"><span>Phần II — Thực hành &amp; Vận dụng</span><span class="badge badge-part">6 câu</span></h3>
+            ${renderBranches(p2)}
+          </div>
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="pair-list">
+          ${pairs
+            .map(
+              (pr) => `
+              <div class="pair-card">
+                <h3>${escapeHtml(pr.title)}</h3>
+                <div class="pair-cols">
+                  <div class="pair-box">
+                    <div class="pair-box-label">${escapeHtml(pr.leftLabel)}</div>
+                    <div>${escapeHtml(pr.leftText)}</div>
+                  </div>
+                  <div class="pair-box">
+                    <div class="pair-box-label">${escapeHtml(pr.rightLabel)}</div>
+                    <div>${escapeHtml(pr.rightText)}</div>
+                  </div>
+                </div>
+                <div class="pair-tip">💡 Chốt nhớ nhanh: ${escapeHtml(pr.tip)}</div>
+              </div>
+            `
+            )
+            .join("")}
+        </div>
+      `;
+    }
+
+    container.innerHTML = `
+      <div class="section-header-banner">
+        <h2>🗺️ Sơ đồ Mindmap &amp; Các Cặp Khái Niệm Hay Bị Nhầm</h2>
+        <p>Nhìn tổng thể toàn bộ khung xương 14 chuyên đề trên một màn hình hoặc đối chiếu nhanh các cặp lý thuyết dễ lộn trong phòng thi.</p>
+        <div class="subtabs">
+          <button class="subtab-btn ${state.mindmapTab === "tree" ? "active" : ""}" id="mmTabTreeBtn">🌳 Sơ đồ cây 14 chuyên đề</button>
+          <button class="subtab-btn ${state.mindmapTab === "pairs" ? "active" : ""}" id="mmTabPairsBtn">🔀 7 Cặp hay bị nhầm</button>
+        </div>
+      </div>
+      ${bodyHtml}
+    `;
+
+    document.getElementById("mmTabTreeBtn").addEventListener("click", () => {
+      state.mindmapTab = "tree";
+      saveState();
+      renderMindmapView();
+    });
+    document.getElementById("mmTabPairsBtn").addEventListener("click", () => {
+      state.mindmapTab = "pairs";
+      saveState();
+      renderMindmapView();
+    });
+
+    if (state.mindmapTab === "tree") {
+      document.getElementById("mmToggleAllBtn").addEventListener("click", () => {
+        state.mindmapExpandAll = !state.mindmapExpandAll;
+        saveState();
+        renderMindmapView();
+      });
+      container.querySelectorAll("[data-mm-topic]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          window.appNav("notes", btn.getAttribute("data-mm-topic"));
+        });
+      });
+    }
+  }
+
+  // Render View 3: Culture Comparator & Case Builder
   function renderCulturesView() {
     const container = document.getElementById("culturesContainer");
     const countries = window.CULTURE_MATRIX || [];
@@ -325,57 +472,10 @@
     ];
 
     let bodyHtml = "";
-    if (state.cultureSubmode === "single") {
-      const c = countries.find((x) => x.id === state.cultureSingle) || countries[0];
-      bodyHtml = `
-        <div class="culture-grid">
-          ${fields
-            .map(
-              (f) => `
-              <div class="culture-field-card">
-                <h4>${f.label}</h4>
-                <div style="font-size:14px;">${escapeHtml(c[f.key])}</div>
-              </div>
-            `
-            )
-            .join("")}
-        </div>
-      `;
-    } else {
-      const a = countries.find((x) => x.id === state.cultureCompareA) || countries[0];
-      const b = countries.find((x) => x.id === state.cultureCompareB) || countries[1];
-      bodyHtml = `
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th style="width:20%;">Tiêu chí</th>
-                <th style="width:40%;">${a.flag} ${escapeHtml(a.name)}</th>
-                <th style="width:40%;">${b.flag} ${escapeHtml(b.name)}</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${fields
-                .map(
-                  (f) => `
-                  <tr>
-                    <td><strong>${f.label}</strong></td>
-                    <td>${escapeHtml(a[f.key])}</td>
-                    <td>${escapeHtml(b[f.key])}</td>
-                  </tr>
-                `
-                )
-                .join("")}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
+    let headerControlsHtml = "";
 
-    container.innerHTML = `
-      <div class="section-header-banner">
-        <h2>🌏 Ma trận Văn hóa đàm phán 5 Quốc gia (Phần II • Câu 2)</h2>
-        <p>Tổng hợp trọn vẹn trang 29–48 đề cương: Trung Quốc, Nhật Bản, Hoa Kỳ, Anh Quốc và Nam Phi. Chọn từng nước hoặc đặt 2 nước cạnh nhau để dễ phân biệt khi thi.</p>
+    if (state.cultureMainTab === "matrix") {
+      headerControlsHtml = `
         <div class="culture-controls">
           <div class="subtabs" style="margin-top:0;">
             <button class="subtab-btn ${state.cultureSubmode === "single" ? "active" : ""}" id="culModeSingle">Xem chi tiết 1 nước</button>
@@ -409,40 +509,225 @@
                 </label>
               </div>`
         }
+      `;
+
+      if (state.cultureSubmode === "single") {
+        const c = countries.find((x) => x.id === state.cultureSingle) || countries[0];
+        bodyHtml = `
+          <div class="culture-grid">
+            ${fields
+              .map(
+                (f) => `
+                <div class="culture-field-card">
+                  <h4>${f.label}</h4>
+                  <div style="font-size:14px;">${escapeHtml(c[f.key])}</div>
+                </div>
+              `
+              )
+              .join("")}
+          </div>
+        `;
+      } else {
+        const a = countries.find((x) => x.id === state.cultureCompareA) || countries[0];
+        const b = countries.find((x) => x.id === state.cultureCompareB) || countries[1];
+        bodyHtml = `
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th style="width:20%;">Tiêu chí</th>
+                  <th style="width:40%;">${a.flag} ${escapeHtml(a.name)}</th>
+                  <th style="width:40%;">${b.flag} ${escapeHtml(b.name)}</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${fields
+                  .map(
+                    (f) => `
+                    <tr>
+                      <td><strong>${f.label}</strong></td>
+                      <td>${escapeHtml(a[f.key])}</td>
+                      <td>${escapeHtml(b[f.key])}</td>
+                    </tr>
+                  `
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        `;
+      }
+    } else {
+      const cb = window.CASE_BUILDER_DATA || { products: [], countries: [] };
+      const prod = cb.products.find((p) => p.id === state.builderProduct) || cb.products[0];
+      const ctry = cb.countries.find((c) => c.id === state.builderCountry) || cb.countries[0];
+      const qTypes = [
+        { id: "culture", label: "Văn hóa & Chiến lược (Phần II • Câu 2)" },
+        { id: "plan", label: "Lập Kế hoạch ĐP (Phần II • Câu 3)" },
+        { id: "prep", label: "Giai đoạn Chuẩn bị (Phần II • Câu 4)" },
+        { id: "eval", label: "Kiểm tra & Đánh giá 8 bước (Phần II • Câu 5)" }
+      ];
+
+      headerControlsHtml = `
+        <div class="builder-controls">
+          <div class="builder-field">
+            <label for="bldProd">1. Chọn mặt hàng</label>
+            <select id="bldProd" class="select-box">
+              ${cb.products.map((p) => `<option value="${p.id}" ${p.id === state.builderProduct ? "selected" : ""}>${escapeHtml(p.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="builder-field">
+            <label for="bldCtry">2. Chọn đối tác</label>
+            <select id="bldCtry" class="select-box">
+              ${cb.countries.map((c) => `<option value="${c.id}" ${c.id === state.builderCountry ? "selected" : ""}>${c.flag} ${escapeHtml(c.name)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="builder-field">
+            <label for="bldType">3. Dạng câu hỏi thi</label>
+            <select id="bldType" class="select-box">
+              ${qTypes.map((qt) => `<option value="${qt.id}" ${qt.id === state.builderType ? "selected" : ""}>${escapeHtml(qt.label)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+      `;
+
+      let steps = [];
+      if (state.builderType === "culture") {
+        steps = [
+          { h: "1. Chiến lược & Cách tiếp cận đề xuất", p: `${ctry.strategy}. Lưu ý bối cảnh mặt hàng ${prod.name}: ${prod.marketContext}` },
+          { h: "2. Lưu ý giao tiếp, nghi thức & văn hóa đối tác", p: `${ctry.prepFocus} ${ctry.tactic}` },
+          { h: "3. Điều khoản thương mại chốt trọng tâm", p: `Chất lượng: ${prod.quality}. Vận chuyển: ${prod.logistics}. Thanh toán: ${prod.payment}.` }
+        ];
+      } else if (state.builderType === "plan") {
+        steps = [
+          { h: "1. Diễn giải tình thế đàm phán", p: `Thị trường ${prod.name} với đối tác ${ctry.name}: ${prod.marketContext}` },
+          { h: "2. Mục đích & Mục tiêu định lượng", p: `Chốt hợp đồng quy mô ${prod.unit}; giá cạnh tranh tối thiểu 5%; đáp ứng chuẩn kỹ thuật (${prod.quality}).` },
+          { h: "3. Nội dung đàm phán & Mục tiêu cụ thể", p: `Giá cả (chiết khấu theo sản lượng); Chất lượng (${prod.quality}); Vận chuyển (${prod.logistics}); Thanh toán (${prod.payment}).` },
+          { h: "4. Kế hoạch hành động (4 kế hoạch con)", p: `• Chiến lược: ${ctry.strategy}.\n• Nhân sự: Bộ 3 chuyên gia (Thương mại + Kỹ thuật kiểm định + Luật pháp).\n• Địa điểm & Chương trình 3 ngày: Ngày 1 làm quen/trình bày -> Ngày 2 đàm phán giá, chất lượng, TT -> Ngày 3 chốt ký kết (${ctry.tactic}).` },
+          { h: "5. Kiểm tra & điều chỉnh kế hoạch", p: `Đánh giá tính khả thi của giá sàn/chứng chỉ; lập phương án dự phòng nếu đối tác chưa đồng thuận.` }
+        ];
+      } else if (state.builderType === "prep") {
+        steps = [
+          { h: "1. Chuẩn bị Thông tin (Quy trình 3 bước)", p: `Thu thập từ WTO/ITC, VCCI, hiệp hội ngành hàng về thuế, quy định kỹ thuật và uy tín đối tác ${ctry.name}: ${prod.marketContext}` },
+          { h: "2. Chuẩn bị Nhân sự (3 nhóm chuyên gia)", p: `Chuyên gia Thương mại (giá, FOB/CIF, ${prod.payment}); Chuyên gia Kỹ thuật (${prod.quality}); Chuyên gia Luật pháp (rà soát bảo hành warranty vs bảo đảm guarantee, bất khả kháng).` },
+          { h: "3. Chuẩn bị Nội dung & Hệ số ưu tiên", p: `Phân tách phương án cần thuyết phục (chứng chỉ, L/C) vs phương án có thể nhượng bộ (tiến độ chia lô). Ưu tiên thanh toán: 1. L/C, 2. Nhờ thu kèm chứng từ.` },
+          { h: "4. Chuẩn bị Thời gian, Địa điểm & Chương trình", p: `${ctry.prepFocus} ${ctry.tactic}` }
+        ];
+      } else {
+        steps = [
+          { h: "1. Nội dung & Chỉ tiêu kiểm tra (B1–B2)", p: `Kiểm tra toàn bộ 5 mảng: Kế hoạch, Chuẩn bị, Nhân sự, Chiến lược/Kỹ thuật, Nội dung & Thông tin cho lô ${prod.name} (${prod.unit}) với ${ctry.name}.` },
+          { h: "2. Đánh giá Hệ số M (cột 3) & Giá trị q (cột 4) (B3–B4)", p: `Gán trọng số M cao nhất cho chỉ tiêu Chất lượng (${prod.quality}) và Thanh toán (${prod.payment}); chấm điểm q thực tế đạt được sau ký kết.` },
+          { h: "3. Phân tích Thành công, Tồn tại & Nguyên nhân (B5–B7)", p: `${ctry.evalPoint} Đối chiếu chênh lệch giữa kế hoạch ban đầu và hợp đồng ký kết (${prod.logistics}).` },
+          { h: "4. Bài học kinh nghiệm cho lần sau (B8)", p: `Hoàn thiện hồ sơ kỹ thuật trước, dự phòng biên độ giá/cước vận tải và chuẩn hóa xử lý tình huống văn hóa ${ctry.name}.` }
+        ];
+      }
+
+      const plainOutline = steps.map((s) => `${s.h}\n${s.p}`).join("\n\n");
+      bodyHtml = `
+        <div class="builder-output">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+            <h3 style="margin:0;color:var(--primary);">${ctry.flag} Dàn ý mẫu: ${escapeHtml(prod.name)} &times; ${escapeHtml(ctry.name)}</h3>
+            <button class="btn btn-primary btn-sm" id="copyBuilderBtn">📋 Copy dàn ý</button>
+          </div>
+          ${steps
+            .map(
+              (s) => `
+              <div class="builder-step">
+                <div style="font-weight:800;font-size:14.5px;margin-bottom:4px;">${escapeHtml(s.h)}</div>
+                <div style="font-size:13.8px;color:var(--text-secondary);white-space:pre-line;">${escapeHtml(s.p)}</div>
+              </div>
+            `
+            )
+            .join("")}
+          <textarea id="builderCopySource" class="sr-only">${escapeHtml(plainOutline)}</textarea>
+        </div>
+      `;
+    }
+
+    container.innerHTML = `
+      <div class="section-header-banner">
+        <h2>🌏 Văn hóa 5 Quốc gia &amp; Bộ Tạo Khung Liên hệ Thực tế</h2>
+        <p>Đối chiếu đặc điểm 5 nền văn hóa (tr.29–48) hoặc chọn nhanh Mặt hàng &times; Quốc gia để tự động ghép thành dàn ý liên hệ chuẩn đi thi.</p>
+        <div class="subtabs">
+          <button class="subtab-btn ${state.cultureMainTab === "matrix" ? "active" : ""}" id="culMainMatrix">🌏 So sánh Văn hóa 5 QG</button>
+          <button class="subtab-btn ${state.cultureMainTab === "builder" ? "active" : ""}" id="culMainBuilder">🏭 Tạo Khung Liên hệ Thực tế</button>
+        </div>
+        ${headerControlsHtml}
       </div>
       ${bodyHtml}
     `;
 
-    document.getElementById("culModeSingle").addEventListener("click", () => {
-      state.cultureSubmode = "single";
+    document.getElementById("culMainMatrix").addEventListener("click", () => {
+      state.cultureMainTab = "matrix";
       saveState();
       renderCulturesView();
     });
-    document.getElementById("culModeCompare").addEventListener("click", () => {
-      state.cultureSubmode = "compare";
+    document.getElementById("culMainBuilder").addEventListener("click", () => {
+      state.cultureMainTab = "builder";
       saveState();
       renderCulturesView();
     });
 
-    if (state.cultureSubmode === "single") {
-      container.querySelectorAll("[data-c-id]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          state.cultureSingle = btn.getAttribute("data-c-id");
+    if (state.cultureMainTab === "matrix") {
+      document.getElementById("culModeSingle").addEventListener("click", () => {
+        state.cultureSubmode = "single";
+        saveState();
+        renderCulturesView();
+      });
+      document.getElementById("culModeCompare").addEventListener("click", () => {
+        state.cultureSubmode = "compare";
+        saveState();
+        renderCulturesView();
+      });
+
+      if (state.cultureSubmode === "single") {
+        container.querySelectorAll("[data-c-id]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            state.cultureSingle = btn.getAttribute("data-c-id");
+            saveState();
+            renderCulturesView();
+          });
+        });
+      } else {
+        document.getElementById("selCompareA").addEventListener("change", (e) => {
+          state.cultureCompareA = e.target.value;
           saveState();
           renderCulturesView();
         });
-      });
+        document.getElementById("selCompareB").addEventListener("change", (e) => {
+          state.cultureCompareB = e.target.value;
+          saveState();
+          renderCulturesView();
+        });
+      }
     } else {
-      document.getElementById("selCompareA").addEventListener("change", (e) => {
-        state.cultureCompareA = e.target.value;
+      document.getElementById("bldProd").addEventListener("change", (e) => {
+        state.builderProduct = e.target.value;
         saveState();
         renderCulturesView();
       });
-      document.getElementById("selCompareB").addEventListener("change", (e) => {
-        state.cultureCompareB = e.target.value;
+      document.getElementById("bldCtry").addEventListener("change", (e) => {
+        state.builderCountry = e.target.value;
         saveState();
         renderCulturesView();
       });
+      document.getElementById("bldType").addEventListener("change", (e) => {
+        state.builderType = e.target.value;
+        saveState();
+        renderCulturesView();
+      });
+      const copyBtn = document.getElementById("copyBuilderBtn");
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => {
+          const text = document.getElementById("builderCopySource").value;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(() => {
+              copyBtn.textContent = "✓ Đã copy dàn ý!";
+              setTimeout(() => { copyBtn.textContent = "📋 Copy dàn ý"; }, 1800);
+            }).catch(() => {});
+          }
+        });
+      }
     }
   }
 
@@ -607,7 +892,7 @@
     });
   }
 
-  // Render View 4: Practice (Quiz + Mock Essay Exam)
+  // Render View 5: Interactive Practice Lab (Quiz, Roleplay, Cloze, Ordering, Mock Essay)
   function getFilteredQuiz() {
     const qs = window.QUIZ_QUESTIONS || [];
     if (state.quizFilter === "p1") return qs.filter((q) => q.ref.startsWith("Phần I "));
@@ -616,6 +901,18 @@
       return qs.filter((q) => state.quizAnswers[q.id] !== undefined && state.quizAnswers[q.id] !== q.correct);
     }
     return qs;
+  }
+
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    if (copy.length > 1 && copy.every((v, idx) => v === arr[idx])) {
+      [copy[0], copy[1]] = [copy[1], copy[0]];
+    }
+    return copy;
   }
 
   function renderPracticeView() {
@@ -694,6 +991,218 @@
               })()
         }
       `;
+    } else if (state.practiceTab === "roleplay") {
+      const scenarios = window.ROLEPLAY_SCENARIOS || [];
+      if (state.roleplayIndex >= scenarios.length) state.roleplayIndex = 0;
+      const sc = scenarios[state.roleplayIndex];
+      const rpAnswered = Object.keys(state.roleplayAnswers).length;
+      const rpCorrect = scenarios.filter((s) => state.roleplayAnswers[s.id] === s.correct).length;
+      const chosen = sc ? state.roleplayAnswers[sc.id] : undefined;
+      const hasAnswered = chosen !== undefined;
+      const letters = ["A", "B", "C", "D"];
+
+      bodyHtml = !sc
+        ? ""
+        : `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+            <span style="font-size:13.5px;font-weight:700;">Xử lý chuẩn: <span style="color:var(--success);">${rpCorrect}</span>/${rpAnswered} tình huống</span>
+            <button class="btn btn-sm" id="resetRpBtn">Chơi lại từ đầu</button>
+          </div>
+          <div class="quiz-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <span class="badge badge-hot">🎭 ${escapeHtml(sc.country)}</span>
+              <span style="font-size:13px;font-weight:700;color:var(--text-muted);">Tình huống ${state.roleplayIndex + 1} / ${scenarios.length}</span>
+            </div>
+            <h3 style="margin:0 0 8px;font-size:17px;line-height:1.5;">${escapeHtml(sc.situation)}</h3>
+            <div class="quiz-options">
+              ${sc.options
+                .map((opt, oIdx) => {
+                  let cls = "";
+                  if (hasAnswered) {
+                    if (oIdx === sc.correct) cls = "correct";
+                    else if (oIdx === chosen) cls = "wrong";
+                  }
+                  return `
+                    <button class="quiz-option ${cls}" data-rp-opt="${oIdx}" ${hasAnswered ? "disabled" : ""}>
+                      <span class="quiz-opt-letter">${letters[oIdx]}</span>
+                      <span>${escapeHtml(opt)}</span>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+            ${
+              hasAnswered
+                ? `<div class="quiz-explanation">
+                    <strong>${chosen === sc.correct ? "✅ Xử lý chuẩn bài!" : "❌ Coi chừng sập bẫy!"}</strong> ${escapeHtml(sc.exp)}
+                  </div>`
+                : ""
+            }
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <button class="btn" id="rpPrevBtn">&larr; Tình huống trước</button>
+              <button class="btn btn-primary" id="rpNextBtn">Tình huống tiếp &rarr;</button>
+            </div>
+          </div>
+        `;
+    } else if (state.practiceTab === "cloze") {
+      const drills = window.CLOZE_DRILLS || [];
+      if (state.clozeIndex >= drills.length) state.clozeIndex = 0;
+      const dr = drills[state.clozeIndex];
+      const fills = (dr && state.clozeFills[dr.id]) || [];
+      const checked = dr ? !!state.clozeChecked[dr.id] : false;
+
+      if (dr) {
+        const parts = dr.prompt.split("[___]");
+        if (clozeActiveSlot >= dr.answers.length) clozeActiveSlot = 0;
+
+        let promptHtml = "";
+        parts.forEach((part, idx) => {
+          promptHtml += escapeHtml(part);
+          if (idx < dr.answers.length) {
+            const val = fills[idx] || "";
+            let cls = "cloze-blank";
+            if (!checked && idx === clozeActiveSlot) cls += " active-slot";
+            if (val) cls += " filled";
+            if (checked) {
+              cls += val === dr.answers[idx] ? " correct" : " wrong";
+            }
+            promptHtml += `<button type="button" class="${cls}" data-slot-idx="${idx}">${val ? escapeHtml(val) : `(${idx + 1}) _____`}</button>`;
+          }
+        });
+
+        const allFilled = dr.answers.every((_, i) => !!fills[i]);
+        const isAllCorrect = checked && dr.answers.every((ans, i) => fills[i] === ans);
+
+        bodyHtml = `
+          <div class="quiz-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span class="badge badge-part">${escapeHtml(dr.ref)}</span>
+              <span style="font-size:13px;font-weight:700;color:var(--text-muted);">Câu ${state.clozeIndex + 1} / ${drills.length}</span>
+            </div>
+            <p style="margin:0;font-size:13px;color:var(--text-muted);">Chạm vào thẻ từ khóa bên dưới để điền lần lượt vào ô trống (chạm vào ô đã điền để xóa):</p>
+            <div class="cloze-prompt">${promptHtml}</div>
+            <div class="chip-bank">
+              ${dr.chips
+                .map((chip) => {
+                  const used = fills.includes(chip);
+                  return `<button type="button" class="chip-btn" data-chip-val="${escapeHtml(chip)}" ${used || checked ? "disabled" : ""}>${escapeHtml(chip)}</button>`;
+                })
+                .join("")}
+            </div>
+            ${
+              checked
+                ? `<div class="quiz-explanation">
+                    <strong>${isAllCorrect ? "✅ Chính xác hoàn toàn!" : "❌ Chưa khớp hoàn toàn."}</strong>
+                    Đáp án chuẩn: ${dr.answers.map((a, i) => `<strong>(${i + 1}) ${escapeHtml(a)}</strong>`).join(" • ")}
+                  </div>`
+                : ""
+            }
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+              <div class="toolbar-group">
+                <button class="btn" id="clozePrevBtn">&larr; Câu trước</button>
+                <button class="btn btn-sm" id="clozeResetBtn">🔄 Làm lại câu này</button>
+              </div>
+              <div class="toolbar-group">
+                ${!checked ? `<button class="btn btn-primary" id="clozeCheckBtn" ${!allFilled ? "disabled" : ""}>✓ Kiểm tra</button>` : ""}
+                <button class="btn btn-primary" id="clozeNextBtn">Câu tiếp &rarr;</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    } else if (state.practiceTab === "order") {
+      const puzzles = window.ORDERING_PUZZLES || [];
+      if (state.orderIndex >= puzzles.length) state.orderIndex = 0;
+      const pz = puzzles[state.orderIndex];
+
+      if (pz) {
+        if (!orderPools[pz.id]) {
+          orderPools[pz.id] = shuffleArray(pz.steps);
+        }
+        if (!orderPicked[pz.id]) {
+          orderPicked[pz.id] = [];
+        }
+        const pool = orderPools[pz.id];
+        const picked = orderPicked[pz.id];
+        const checked = !!orderChecked[pz.id];
+        const isAllRight = checked && picked.length === pz.steps.length && picked.every((s, idx) => s === pz.steps[idx]);
+
+        bodyHtml = `
+          <div class="quiz-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <span class="badge badge-hot">🧩 Xếp thứ tự Quy trình</span>
+              <span style="font-size:13px;font-weight:700;color:var(--text-muted);">Bài ${state.orderIndex + 1} / ${puzzles.length}</span>
+            </div>
+            <h3 style="margin:0 0 6px;font-size:17px;">${escapeHtml(pz.title)}</h3>
+            <p style="margin:0;font-size:13px;color:var(--text-muted);">Bấm vào từng bước ở cột trái theo thứ tự đúng (1 &rarr; ${pz.steps.length}) để đưa sang cột phải:</p>
+
+            <div class="order-cols">
+              <div class="order-box">
+                <div class="order-box-title">Các bước bị xáo trộn (${pool.length} còn lại)</div>
+                ${
+                  pool.length
+                    ? pool
+                        .map(
+                          (step, idx) => `
+                        <button type="button" class="order-item" data-pick-idx="${idx}" ${checked ? "disabled" : ""}>
+                          <span class="order-num">+</span>
+                          <span>${escapeHtml(step)}</span>
+                        </button>
+                      `
+                        )
+                        .join("")
+                    : `<div style="font-size:13px;color:var(--text-muted);padding:10px 0;">Đã chọn hết các bước! Bấm "Kiểm tra thứ tự" bên dưới.</div>`
+                }
+              </div>
+              <div class="order-box">
+                <div class="order-box-title">Thứ tự của bạn (${picked.length}/${pz.steps.length})</div>
+                ${
+                  picked.length
+                    ? picked
+                        .map((step, idx) => {
+                          let cls = "order-item";
+                          if (checked) {
+                            cls += step === pz.steps[idx] ? " correct" : " wrong";
+                          }
+                          return `
+                            <button type="button" class="${cls}" data-unpick-idx="${idx}" ${checked ? "disabled" : ""}>
+                              <span class="order-num">${idx + 1}</span>
+                              <span>${escapeHtml(step)}</span>
+                            </button>
+                          `;
+                        })
+                        .join("")
+                    : `<div style="font-size:13px;color:var(--text-muted);padding:10px 0;">Chưa chọn bước nào...</div>`
+                }
+              </div>
+            </div>
+
+            ${
+              checked
+                ? `<div class="quiz-explanation">
+                    <strong>${isAllRight ? "✅ Chuẩn xác 100%!" : "❌ Thứ tự chuẩn là:"}</strong>
+                    ${
+                      isAllRight
+                        ? "Bạn đã nhớ chính xác trình tự của quy trình này!"
+                        : `<ol style="margin:6px 0 0;padding-left:18px;">${pz.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join("")}</ol>`
+                    }
+                  </div>`
+                : ""
+            }
+
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+              <div class="toolbar-group">
+                <button class="btn" id="ordPrevBtn">&larr; Bài trước</button>
+                <button class="btn btn-sm" id="ordResetBtn">🔄 Xáo lại bài này</button>
+              </div>
+              <div class="toolbar-group">
+                ${!checked ? `<button class="btn btn-primary" id="ordCheckBtn" ${picked.length < pz.steps.length ? "disabled" : ""}>✓ Kiểm tra thứ tự</button>` : ""}
+                <button class="btn btn-primary" id="ordNextBtn">Bài tiếp &rarr;</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
     } else {
       // Mock Essay Exam Generator
       const essays = window.MOCK_ESSAYS || [];
@@ -770,25 +1279,25 @@
 
     container.innerHTML = `
       <div class="section-header-banner">
-        <h2>📝 Luyện Trắc nghiệm &amp; Bốc đề Tự luận</h2>
-        <p>Kiểm tra trí nhớ nhanh bằng 30 câu trắc nghiệm bám sát đề cương hoặc luyện bốc cặp đề tự luận kèm checklist chấm điểm.</p>
-        <div class="subtabs">
-          <button class="subtab-btn ${state.practiceTab === "quiz" ? "active" : ""}" id="tabQuizBtn">Trắc nghiệm nhanh (30 câu)</button>
-          <button class="subtab-btn ${state.practiceTab === "mock" ? "active" : ""}" id="tabMockBtn">Bốc đề Tự luận (Phần I + II)</button>
+        <h2>🎮 Luyện thi Tương tác Đa chế độ</h2>
+        <p>Chọn hình thức luyện tập bạn thích: Trắc nghiệm, Xử lý tình huống bàn đàm phán, Điền từ khóa, Xếp thứ tự quy trình hoặc Bốc đề Tự luận.</p>
+        <div class="pill-tabs" style="margin-top:12px;">
+          <button class="pill-tab ${state.practiceTab === "quiz" ? "active" : ""}" data-ptab="quiz">📝 Trắc nghiệm (30)</button>
+          <button class="pill-tab ${state.practiceTab === "roleplay" ? "active" : ""}" data-ptab="roleplay">🎭 Tình huống (12)</button>
+          <button class="pill-tab ${state.practiceTab === "cloze" ? "active" : ""}" data-ptab="cloze">✍️ Điền từ khóa (15)</button>
+          <button class="pill-tab ${state.practiceTab === "order" ? "active" : ""}" data-ptab="order">🧩 Xếp quy trình (8)</button>
+          <button class="pill-tab ${state.practiceTab === "mock" ? "active" : ""}" data-ptab="mock">🎲 Bốc đề Tự luận</button>
         </div>
       </div>
       ${bodyHtml}
     `;
 
-    document.getElementById("tabQuizBtn").addEventListener("click", () => {
-      state.practiceTab = "quiz";
-      saveState();
-      renderPracticeView();
-    });
-    document.getElementById("tabMockBtn").addEventListener("click", () => {
-      state.practiceTab = "mock";
-      saveState();
-      renderPracticeView();
+    container.querySelectorAll("[data-ptab]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.practiceTab = btn.getAttribute("data-ptab");
+        saveState();
+        renderPracticeView();
+      });
     });
 
     if (state.practiceTab === "quiz") {
@@ -840,6 +1349,149 @@
         });
         document.getElementById("quizNextBtn").addEventListener("click", () => {
           state.quizIndex = (state.quizIndex + 1) % list.length;
+          saveState();
+          renderPracticeView();
+        });
+      }
+    } else if (state.practiceTab === "roleplay") {
+      const scenarios = window.ROLEPLAY_SCENARIOS || [];
+      document.getElementById("resetRpBtn").addEventListener("click", () => {
+        state.roleplayAnswers = {};
+        state.roleplayIndex = 0;
+        saveState();
+        renderPracticeView();
+      });
+      if (scenarios.length) {
+        container.querySelectorAll("[data-rp-opt]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const sc = scenarios[state.roleplayIndex];
+            const optIdx = Number(btn.getAttribute("data-rp-opt"));
+            state.roleplayAnswers[sc.id] = optIdx;
+            if (optIdx === sc.correct) triggerCheerCelebration(null, btn);
+            saveState();
+            renderPracticeView();
+          });
+        });
+        document.getElementById("rpPrevBtn").addEventListener("click", () => {
+          state.roleplayIndex = (state.roleplayIndex - 1 + scenarios.length) % scenarios.length;
+          saveState();
+          renderPracticeView();
+        });
+        document.getElementById("rpNextBtn").addEventListener("click", () => {
+          state.roleplayIndex = (state.roleplayIndex + 1) % scenarios.length;
+          saveState();
+          renderPracticeView();
+        });
+      }
+    } else if (state.practiceTab === "cloze") {
+      const drills = window.CLOZE_DRILLS || [];
+      const dr = drills[state.clozeIndex];
+      if (dr) {
+        container.querySelectorAll("[data-slot-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (state.clozeChecked[dr.id]) return;
+            const sIdx = Number(btn.getAttribute("data-slot-idx"));
+            if (!state.clozeFills[dr.id]) state.clozeFills[dr.id] = [];
+            if (state.clozeFills[dr.id][sIdx]) {
+              state.clozeFills[dr.id][sIdx] = "";
+            }
+            clozeActiveSlot = sIdx;
+            saveState();
+            renderPracticeView();
+          });
+        });
+
+        container.querySelectorAll("[data-chip-val]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (state.clozeChecked[dr.id]) return;
+            const val = btn.getAttribute("data-chip-val");
+            if (!state.clozeFills[dr.id]) state.clozeFills[dr.id] = [];
+            state.clozeFills[dr.id][clozeActiveSlot] = val;
+            const nextEmpty = dr.answers.findIndex((_, i) => !state.clozeFills[dr.id][i]);
+            if (nextEmpty !== -1) clozeActiveSlot = nextEmpty;
+            saveState();
+            renderPracticeView();
+          });
+        });
+
+        const chkBtn = document.getElementById("clozeCheckBtn");
+        if (chkBtn) {
+          chkBtn.addEventListener("click", () => {
+            state.clozeChecked[dr.id] = true;
+            const fills = state.clozeFills[dr.id] || [];
+            if (dr.answers.every((a, i) => fills[i] === a)) {
+              triggerCheerCelebration(null, chkBtn);
+            }
+            saveState();
+            renderPracticeView();
+          });
+        }
+
+        document.getElementById("clozeResetBtn").addEventListener("click", () => {
+          delete state.clozeFills[dr.id];
+          delete state.clozeChecked[dr.id];
+          clozeActiveSlot = 0;
+          saveState();
+          renderPracticeView();
+        });
+        document.getElementById("clozePrevBtn").addEventListener("click", () => {
+          state.clozeIndex = (state.clozeIndex - 1 + drills.length) % drills.length;
+          clozeActiveSlot = 0;
+          saveState();
+          renderPracticeView();
+        });
+        document.getElementById("clozeNextBtn").addEventListener("click", () => {
+          state.clozeIndex = (state.clozeIndex + 1) % drills.length;
+          clozeActiveSlot = 0;
+          saveState();
+          renderPracticeView();
+        });
+      }
+    } else if (state.practiceTab === "order") {
+      const puzzles = window.ORDERING_PUZZLES || [];
+      const pz = puzzles[state.orderIndex];
+      if (pz) {
+        container.querySelectorAll("[data-pick-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (orderChecked[pz.id]) return;
+            const idx = Number(btn.getAttribute("data-pick-idx"));
+            const item = orderPools[pz.id].splice(idx, 1)[0];
+            orderPicked[pz.id].push(item);
+            renderPracticeView();
+          });
+        });
+        container.querySelectorAll("[data-unpick-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (orderChecked[pz.id]) return;
+            const idx = Number(btn.getAttribute("data-unpick-idx"));
+            const item = orderPicked[pz.id].splice(idx, 1)[0];
+            orderPools[pz.id].push(item);
+            renderPracticeView();
+          });
+        });
+        const ordChk = document.getElementById("ordCheckBtn");
+        if (ordChk) {
+          ordChk.addEventListener("click", () => {
+            orderChecked[pz.id] = true;
+            if (orderPicked[pz.id].every((s, i) => s === pz.steps[i])) {
+              triggerCheerCelebration(null, ordChk);
+            }
+            renderPracticeView();
+          });
+        }
+        document.getElementById("ordResetBtn").addEventListener("click", () => {
+          orderPools[pz.id] = shuffleArray(pz.steps);
+          orderPicked[pz.id] = [];
+          orderChecked[pz.id] = false;
+          renderPracticeView();
+        });
+        document.getElementById("ordPrevBtn").addEventListener("click", () => {
+          state.orderIndex = (state.orderIndex - 1 + puzzles.length) % puzzles.length;
+          saveState();
+          renderPracticeView();
+        });
+        document.getElementById("ordNextBtn").addEventListener("click", () => {
+          state.orderIndex = (state.orderIndex + 1) % puzzles.length;
           saveState();
           renderPracticeView();
         });
@@ -1031,6 +1683,7 @@
         if (r.mode === "notes") {
           window.appNav("notes", r.id);
         } else if (r.mode === "cultures") {
+          state.cultureMainTab = "matrix";
           state.cultureSubmode = "single";
           state.cultureSingle = r.countryId;
           window.appNav("cultures");
@@ -1123,6 +1776,72 @@
     document.getElementById("photoModal").hidden = true;
   }
 
+  function formatPomo(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  function playPomoChime() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ctx = new Ctx();
+      [523.25, 659.25].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + i * 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.18 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + i * 0.18);
+        osc.stop(ctx.currentTime + i * 0.18 + 0.38);
+      });
+    } catch {
+      // Ignore audio restrictions
+    }
+  }
+
+  function updatePomoUI() {
+    const timeEl = document.getElementById("pomoTimeDisplay");
+    const toggleEl = document.getElementById("pomoToggleBtn");
+    const switchEl = document.getElementById("pomoSwitchBtn");
+    if (timeEl) timeEl.textContent = formatPomo(pomoSeconds);
+    if (toggleEl) {
+      toggleEl.textContent = pomoInterval ? "⏸" : "▶";
+      toggleEl.classList.toggle("active", !!pomoInterval);
+      toggleEl.title = pomoInterval ? "Tạm dừng" : "Bắt đầu đếm";
+    }
+    if (switchEl) {
+      switchEl.textContent = pomoMode === "focus" ? "25p" : "5p";
+      switchEl.title = pomoMode === "focus" ? "Đang ở chế độ Học 25p (bấm để đổi Nghỉ 5p)" : "Đang ở chế độ Nghỉ 5p (bấm để đổi Học 25p)";
+    }
+  }
+
+  function togglePomoTimer() {
+    if (pomoInterval) {
+      clearInterval(pomoInterval);
+      pomoInterval = null;
+      updatePomoUI();
+      return;
+    }
+    pomoInterval = setInterval(() => {
+      pomoSeconds--;
+      if (pomoSeconds <= 0) {
+        clearInterval(pomoInterval);
+        pomoInterval = null;
+        playPomoChime();
+        spawnHeartsBurst(document.getElementById("pomoTimeDisplay"), 12);
+        pomoMode = pomoMode === "focus" ? "break" : "focus";
+        pomoSeconds = pomoMode === "focus" ? 25 * 60 : 5 * 60;
+      }
+      updatePomoUI();
+    }, 1000);
+    updatePomoUI();
+  }
+
   function renderCheerChrome() {
     const { photos, quotes } = getCheerData();
     if (!photos.length) return;
@@ -1157,10 +1876,36 @@
           </div>
         </div>
         <div class="cheer-banner-actions">
+          <div class="pomo-pill">
+            <span title="Đồng hồ tập trung Pomodoro">🍅</span>
+            <span id="pomoTimeDisplay" class="pomo-time">${formatPomo(pomoSeconds)}</span>
+            <button type="button" id="pomoToggleBtn" class="pomo-btn" title="Bắt đầu / Tạm dừng">${pomoInterval ? "⏸" : "▶"}</button>
+            <button type="button" id="pomoSwitchBtn" class="pomo-btn">${pomoMode === "focus" ? "25p" : "5p"}</button>
+            <button type="button" id="pomoResetBtn" class="pomo-btn" title="Đặt lại">↺</button>
+          </div>
           <button class="btn btn-primary btn-sm" id="bannerCheerBtn">💗 Thả tim &amp; Đổi ảnh</button>
           <button class="btn btn-soft btn-sm" id="bannerGalleryBtn">📸 Xem album ảnh</button>
         </div>
       `;
+      updatePomoUI();
+      document.getElementById("pomoToggleBtn").addEventListener("click", togglePomoTimer);
+      document.getElementById("pomoSwitchBtn").addEventListener("click", () => {
+        if (pomoInterval) {
+          clearInterval(pomoInterval);
+          pomoInterval = null;
+        }
+        pomoMode = pomoMode === "focus" ? "break" : "focus";
+        pomoSeconds = pomoMode === "focus" ? 25 * 60 : 5 * 60;
+        updatePomoUI();
+      });
+      document.getElementById("pomoResetBtn").addEventListener("click", () => {
+        if (pomoInterval) {
+          clearInterval(pomoInterval);
+          pomoInterval = null;
+        }
+        pomoSeconds = pomoMode === "focus" ? 25 * 60 : 5 * 60;
+        updatePomoUI();
+      });
       document.getElementById("bannerThumbBtn").addEventListener("click", () => {
         openPhotoLightbox(state.cheerPhotoIdx % photos.length);
       });
@@ -1259,6 +2004,7 @@
     renderCheerChrome();
 
     if (state.mode === "notes") renderNotesView();
+    else if (state.mode === "mindmap") renderMindmapView();
     else if (state.mode === "cultures") renderCulturesView();
     else if (state.mode === "flashcards") renderFlashcardsView();
     else if (state.mode === "practice") renderPracticeView();
@@ -1280,10 +2026,12 @@
   });
   searchInput.addEventListener("input", (e) => renderSearchResults(e.target.value));
 
-  importantOnlyToggle.addEventListener("change", (e) => {
-    state.importantOnly = e.target.checked;
-    saveState();
-    renderToc();
+  document.querySelectorAll("[data-toc-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.tocFilter = btn.getAttribute("data-toc-filter");
+      saveState();
+      renderToc();
+    });
   });
 
   document.getElementById("resetProgressBtn").addEventListener("click", () => {
@@ -1294,17 +2042,6 @@
     renderCheerChrome();
     if (state.mode === "notes") renderNotesView();
     else if (state.mode === "cheer") renderCheerView();
-  });
-
-  document.getElementById("sidebarCheerCard").addEventListener("click", (e) => {
-    if (e.target.closest("#sidebarHeartBtn")) return;
-    window.appNav("cheer");
-    toggleDrawer(false);
-  });
-
-  document.getElementById("sidebarHeartBtn").addEventListener("click", (e) => {
-    e.stopPropagation();
-    triggerCheerCelebration(null, e.currentTarget);
   });
 
   document.getElementById("mobileCheerBtn").addEventListener("click", (e) => {

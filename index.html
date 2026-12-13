@@ -56,18 +56,6 @@
         </button>
       </div>
 
-      <!-- Mini Sidebar Cheer Widget -->
-      <div id="sidebarCheerCard" class="sidebar-cheer-card" title="Bấm để mở Album ảnh">
-        <div class="sidebar-cheer-avatar">
-          <img id="sidebarCheerImg" src="assets/pic-8.jpg" alt="Ảnh" />
-        </div>
-        <div class="sidebar-cheer-info">
-          <div class="sidebar-cheer-tag">🌸 Album ảnh</div>
-          <div id="sidebarCheerQuote" class="sidebar-cheer-quote">Xem 8 ảnh • Thả tim 💗</div>
-        </div>
-        <button id="sidebarHeartBtn" class="mini-heart-btn" title="Thả tim">💗</button>
-      </div>
-
       <!-- Progress Card -->
       <div class="progress-card">
         <div class="progress-top">
@@ -97,23 +85,27 @@
       <nav class="mode-nav" aria-label="Chế độ học">
         <button class="mode-btn active" data-mode="notes">
           <span class="mode-icon">📚</span>
-          <span>Ôn tập Ý chính</span>
+          <span>Ôn tập Ý chính (14 chuyên đề)</span>
+        </button>
+        <button class="mode-btn" data-mode="mindmap">
+          <span class="mode-icon">🗺️</span>
+          <span>Mindmap &amp; Dễ nhầm</span>
         </button>
         <button class="mode-btn" data-mode="cultures">
           <span class="mode-icon">🌏</span>
-          <span>So sánh Văn hóa 5 QG</span>
+          <span>Văn hóa &amp; Liên hệ</span>
         </button>
         <button class="mode-btn" data-mode="flashcards">
           <span class="mode-icon">🃏</span>
-          <span>Flashcards Ghi nhớ</span>
+          <span>Flashcards</span>
         </button>
         <button class="mode-btn" data-mode="practice">
-          <span class="mode-icon">📝</span>
-          <span>Trắc nghiệm &amp; Bốc đề</span>
+          <span class="mode-icon">🎮</span>
+          <span>Luyện thi</span>
         </button>
         <button class="mode-btn" data-mode="cheatsheet">
           <span class="mode-icon">⚡</span>
-          <span>Cấp tốc 15 phút</span>
+          <span>Cấp tốc 15p</span>
         </button>
         <button class="mode-btn" data-mode="cheer">
           <span class="mode-icon">🌸</span>
@@ -125,10 +117,11 @@
       <div class="toc-section">
         <div class="toc-header">
           <span>MỤC LỤC ĐỀ CƯƠNG</span>
-          <label class="filter-toggle" title="Chỉ hiện các câu được đánh dấu vàng hoặc (Thi)">
-            <input type="checkbox" id="importantOnlyToggle" />
-            <span>Trọng tâm</span>
-          </label>
+        </div>
+        <div class="toc-filter-pills" id="tocFilterPills">
+          <button class="toc-pill active" data-toc-filter="all">Tất cả</button>
+          <button class="toc-pill" data-toc-filter="important">★ Trọng tâm</button>
+          <button class="toc-pill" data-toc-filter="todo">⏳ Chưa thuộc</button>
         </div>
 
         <div id="tocList" class="toc-list">
@@ -151,7 +144,14 @@
         </div>
       </section>
 
-      <!-- View 2: Culture Comparator -->
+      <!-- View 2: Mindmap & Confusable Pairs -->
+      <section id="view-mindmap" class="view-panel">
+        <div id="mindmapContainer" class="section-container">
+          <!-- Rendered dynamically by app.js -->
+        </div>
+      </section>
+
+      <!-- View 3: Culture Comparator & Case Builder -->
       <section id="view-cultures" class="view-panel">
         <div id="culturesContainer" class="section-container">
           <!-- Rendered dynamically by app.js -->
@@ -226,6 +226,7 @@
   <script defer src="data-part1.js"></script>
   <script defer src="data-part2.js"></script>
   <script defer src="data-practice.js"></script>
+  <script defer src="data-games.js"></script>
   <script defer src="app.js"></script>
 </body>
 </html>
